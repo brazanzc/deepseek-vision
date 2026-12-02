@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/analizar", "destination": "/api/index" }
+  ]
+}
