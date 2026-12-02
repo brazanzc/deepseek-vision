@@ -3,20 +3,79 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DeepSeek Visión</title>
+  <title>DeepSeek Rápido</title>
   <style>
-    body { font-family: sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; }
-    button { margin-top: 12px; padding: 12px 16px; width: 100%; font-size: 16px; cursor: pointer; }
-    #resultado { margin-top: 20px; padding: 12px; background: #f4f4f4; border-radius: 6px; white-space: pre-wrap; }
+    body { font-family: sans-serif; max-width: 500px; margin: 32px auto; padding: 0 16px; }
+    textarea { width: 100%; box-sizing: border-box; padding: 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; resize: vertical; }
+    .fila { display: flex; gap: 8px; margin-top: 10px; }
+    button { padding: 11px 16px; font-size: 15px; cursor: pointer; border-radius: 6px; border: 1px solid #ccc; background: #fff; }
+    button.principal { flex: 1; background: #111; color: #fff; border: none; }
+    #preview-box { display: none; margin-top: 12px; position: relative; }
+    #preview-box img { max-width: 100%; max-height: 220px; border-radius: 6px; border: 1px solid #ddd; display: block; }
+    #quitar { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,0.75); color: #fff; border: none; padding: 4px 8px; font-size: 12px; }
+    #resultado { margin-top: 18px; padding: 12px; background: #f4f4f4; border-radius: 6px; white-space: pre-wrap; min-height: 40px; }
+    .hint { font-size: 12px; color: #666; margin: 6px 0 10px; }
   </style>
 </head>
 <body>
-  <h3>Subir o tomar foto</h3>
-  <input type="file" id="foto" accept="image/*">
-  <button onclick="enviar()">Enviar</button>
+  <h3>DeepSeek Rápido</h3>
+  <div class="hint">Pega imagen o texto con Ctrl+V, o sube un archivo.</div>
+
+  <textarea id="texto" rows="3" placeholder="Escribe o pega texto aquí (opcional si subes imagen)..."></textarea>
+  <input type="file" id="foto" accept="image/*" style="display:none">
+
+  <div class="fila">
+    <button type="button" onclick="document.getElementById('foto').click()">Subir imagen</button>
+    <button type="button" class="principal" onclick="enviar()">Enviar</button>
+  </div>
+
+  <div id="preview-box">
+    <img id="preview" alt="Vista previa">
+    <button type="button" id="quitar" onclick="limpiarImagen()">✕ Quitar</button>
+  </div>
+
   <div id="resultado">Aquí saldrá la respuesta...</div>
+  <button type="button" style="margin-top:8px; width:100%;" onclick="copiarRespuesta()">Copiar respuesta</button>
 
   <script>
+    let archivoActual = null;
+
+    function cargarImagen(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      archivoActual = file;
+      const preview = document.getElementById("preview");
+      preview.src = URL.createObjectURL(file);
+      document.getElementById("preview-box").style.display = "block";
+    }
+
+    function limpiarImagen() {
+      archivoActual = null;
+      document.getElementById("foto").value = "";
+      document.getElementById("preview-box").style.display = "none";
+    }
+
+    // Subir desde el selector de archivos
+    document.getElementById("foto").addEventListener("change", (e) => {
+      cargarImagen(e.target.files[0]);
+    });
+
+    // Pegar imagen con Ctrl+V en cualquier parte de la página
+    document.addEventListener("paste", (e) => {
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          e.preventDefault();
+          cargarImagen(item.getAsFile());
+          break;
+        }
+      }
+    });
+
+    // Enviar con Ctrl+Enter desde el cuadro de texto
+    document.getElementById("texto").addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.key === "Enter") enviar();
+    });
+
     function comprimirImagen(archivo, maxLado = 1280, calidad = 0.8) {
       return new Promise((resolve, reject) => {
         const img = new Image();
@@ -49,23 +108,31 @@
     }
 
     async function enviar() {
-      const archivo = document.getElementById("foto").files[0];
-      if (!archivo) return alert("Selecciona una imagen primero.");
+      const texto = document.getElementById("texto").value.trim();
+      if (!archivoActual && !texto) return alert("Escribe un texto o pega/sube una imagen.");
 
       const resDiv = document.getElementById("resultado");
-      resDiv.textContent = "Comprimiendo y analizando...";
+      resDiv.textContent = "Analizando...";
 
       try {
-        const imagenComprimida = await comprimirImagen(archivo);
         const formData = new FormData();
-        formData.append("imagen", imagenComprimida, "foto.jpg");
+        if (texto) formData.append("texto", texto);
+        if (archivoActual) {
+          const imagenComprimida = await comprimirImagen(archivoActual);
+          formData.append("imagen", imagenComprimida, "foto.jpg");
+        }
 
         const res = await fetch("/analizar", { method: "POST", body: formData });
         const data = await res.json();
         resDiv.textContent = data.respuesta;
       } catch (err) {
-        resDiv.textContent = "Error al enviar la imagen: " + err.message;
+        resDiv.textContent = "Error: " + err.message;
       }
+    }
+
+    function copiarRespuesta() {
+      const texto = document.getElementById("resultado").textContent;
+      navigator.clipboard.writeText(texto);
     }
   </script>
 </body>
