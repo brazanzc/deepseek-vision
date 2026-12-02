@@ -7,9 +7,12 @@ from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 
-@app.route("/analizar", methods=["POST"])
-@app.route("/api/index", methods=["POST"])
-def analizar():
+@app.route("/", defaults={"path": ""}, methods=["GET", "POST"])
+@app.route("/<path:path>", methods=["GET", "POST"])
+def analizar(path):
+    if request.method == "GET":
+        return jsonify({"ok": True, "mensaje": "API activa"})
+
     api_key = os.environ.get("DEEPSEEK_API_KEY")
     if not api_key:
         return jsonify({"respuesta": "Falta configurar DEEPSEEK_API_KEY en Vercel."}), 500
